@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Invidious — 一部关于自由观看的电影</title>
+<meta name="description" content="Invidious：开源的 YouTube 替代前端。无广告、无追踪，献给每一位想要安静看视频的人。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,300;1,9..144,500;1,9..144,600;1,9..144,700&family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0c;
+    --bg-2: #0f0f13;
+    --panel: #141419;
+    --panel-2: #191920;
+    --line: rgba(242,236,218,0.10);
+    --line-strong: rgba(242,236,218,0.26);
+    --cream: #f2ecda;
+    --cream-dim: #a9a293;
+    --amber: #d99a3f;
+    --amber-soft: #ecc489;
+    --amber-deep: #a06f24;
+    --red: #b23a2a;
+    --red-soft: #e06a54;
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+    --sans: "Space Grotesk", "PingFang SC", "Microsoft YaHei", sans-serif;
+    --serif: "Fraunces", "Songti SC", "Noto Serif SC", Georgia, serif;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--cream);
+    font-family: var(--sans);
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  ::selection { background: var(--amber); color: #1a1206; }
+
+  a { color: inherit; }
+
+  /* ---------- cinematic fixed layers ---------- */
+  .grain {
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    pointer-events: none;
+    opacity: 0.07;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+    animation: grain 0.9s steps(4) infinite;
+  }
+  @keyframes grain {
+    0% { transform: translate(0, 0); }
+    25% { transform: translate(-2%, 1%); }
+    50% { transform: translate(1%, -2%); }
+    75% { transform: translate(-1%, 2%); }
+    100% { transform: translate(0, 0); }
+  }
+  .vignette {
+    position: fixed;
+    inset: 0;
+    z-index: 299;
+    pointer-events: none;
+    background: radial-gradient(120% 100% at 50% 50%, transparent 55%, rgba(0,0,0,0.55) 100%);
+  }
+  .lb {
+    position: fixed;
+    left: 0;
+    right: 0;
+    z-index: 150;
+    background: #050507;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: rgba(242,236,218,0.42);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .lb.top { top: 0; height: 34px; border-bottom: 1px solid rgba(242,236,218,0.07); }
+  .lb.bottom { bottom: 0; height: 26px; border-top: 1px solid rgba(242,236,218,0.07); }
+  .lb .star { color: var(--amber); opacity: 0.9; }
+  .lb .side { position: absolute; right: 20px; }
+  @media (max-width: 640px) {
+    .lb .side { display: none; }
+    .lb.top { height: 28px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .grain { animation: none; }
+    .reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
+    .ticker-track { animation: none !important; }
+  }
+
+  /* ---------- scroll reveal ---------- */
+  .reveal {
+    opacity: 0;
+    transform: translateY(30px);
+    transition: opacity 1s var(--ease), transform 1s var(--ease);
+  }
+  .reveal.visible { opacity: 1; transform: none; }
+
+  /* ---------- nav ---------- */
+  nav {
+    position: sticky;
+    top: 34px;
+    z-index: 120;
+    background: rgba(10,10,12,0.82);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--line);
+  }
+  .nav-inner {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 0 28px;
+    height: 62px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .brand { display: flex; align-items: center; gap: 14px; text-decoration: none; }
+  .slate {
+    width: 34px; height: 26px;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .slate .top {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 14px;
+    background: linear-gradient(90deg, var(--cream) 0%, var(--cream) 12%, var(--red) 12%, var(--red) 18%, var(--cream) 18%, var(--cream) 30%, var(--red) 30%, var(--red) 36%, var(--cream) 36%, var(--cream) 48%, var(--red) 48%, var(--red) 54%, var(--cream) 54%, var(--cream) 66%, var(--red) 66%, var(--red) 72%, var(--cream) 72%, var(--cream) 84%, var(--red) 84%, var(--red) 90%, var(--cream) 90%);
+    transform: skewY(-8deg);
+    transform-origin: left;
+    box-shadow: inset 0 -1px 0 rgba(0,0,0,0.3);
+  }
+  .slate .bot {
+    position: absolute;
+    bottom: 0; left: 0;
+    width: 100%; height: 14px;
+    background: #8a8f98;
+    transform: skewY(-8deg);
+    transform-origin: right;
+  }
+  .slate .bot::after {
+    content: "";
+    position: absolute;
+    top: 3px; left: 50%;
+    width: 8px; height: 8px;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    background: var(--bg);
+  }
+  .brand .word {
+    font-family: var(--serif);
+    font-weight: 600;
+    font-size: 1.3rem;
+    letter-spacing: 0.01em;
+  }
+  .brand .word sup {
+    font-family: var(--mono);
+    font-size: 0.52rem;
+    font-weight: 400;
+    letter-spacing: 0.3em;
+    color: var(--amber);
+    margin-left: 6px;
+    text-transform: uppercase;
+  }
+  .nav-links { display: flex; align-items: center; gap: 28px; }
+  .nav-links a {
+    text-decoration: none;
+    font-size: 0.82rem;
+    letter-spacing: 0.06em;
+    color: var(--cream-dim);
+    position: relative;
+    padding: 4px 0;
+  }
+  .nav-links a b { color: var(--amber); font-family: var(--mono); font-weight: 400; font-size: 0.72rem; margin-right: 5px; }
+  .nav-links a::after {
+    content: "";
+    position: absolute;
+    left: 0; bottom: 0;
+    width: 100%; height: 1.5px;
+    background: var(--amber);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform .35s var(--ease);
+  }
+  .nav-links a:hover { color: var(--cream); }
+  .nav-links a:hover::after { transform: scaleX(1); }
+  .nav-cta {
+    text-decoration: none;
+    background: var(--amber);
+    color: #1a1206;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 10px 20px;
+    border-radius: 4px;
+    transition: background .25s var(--ease), transform .15s var(--ease), box-shadow .3s;
+  }
+  .nav-cta:hover { background: var(--amber-soft); transform: translateY(-1px); box-shadow: 0 8px 24px -6px rgba(217,154,63,0.5); }
+
+  /* ---------- hero ---------- */
+  .hero {
+    position: relative;
+    padding: 96px 28px 40px;
+    text-align: center;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -120px;
+    width: 900px;
+    height: 520px;
+    transform: translateX(-50%);
+    background: radial-gradient(50% 60% at 50% 40%, rgba(217,154,63,0.14), transparent 70%);
+    pointer-events: none;
+  }
+
+  .kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--amber);
+  }
+  .kicker::before, .kicker::after {
+    content: "★";
+    font-size: 0.8rem;
+    color: var(--amber);
+    animation: twinkle 3s var(--ease) infinite;
+  }
+  .kicker::after { animation-delay: 1.5s; }
+  @keyframes twinkle { 0%,100% { opacity: 1; } 50% { opacity: 0.25; } }
+
+  .hero h1 {
+    margin-top: 28px;
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: clamp(2.7rem, 6vw, 5.2rem);
+    line-height: 1.02;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .hero h1 em {
+    font-style: italic;
+    font-weight: 600;
+    background: linear-gradient(120deg, var(--amber-soft), var(--amber));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .hero .lede {
+    margin: 26px auto 0;
+    max-width: 52ch;
+    font-size: 1.04rem;
+    font-weight: 300;
+    color: var(--cream-dim);
+  }
+
+  .credits-line {
+    margin-top: 30px;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: rgba(242,236,218,0.4);
+  }
+  .credits-line b { color: var(--amber); font-weight: 500; }
+
+  .hero-actions {
+    margin-top: 40px;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.94rem;
+    padding: 16px 30px;
+    transition: transform .18s var(--ease), box-shadow .3s, background .25s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary {
+    background: var(--amber);
+    color: #1a1206;
+    box-shadow: 0 14px 40px -10px rgba(217,154,63,0.55);
+  }
+  .btn-primary:hover { background: var(--amber-soft); transform: translateY(-3px); box-shadow: 0 20px 50px -12px rgba(217,154,63,0.7); }
+  .btn-ghost {
+    border: 1px solid var(--line-strong);
+    color: var(--cream);
+  }
+  .btn-ghost:hover { border-color: var(--amber); transform: translateY(-3px); }
+  .btn .play {
+    display: inline-grid;
+    place-items: center;
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    background: rgba(0,0,0,0.18);
+  }
+  .btn .play svg { margin-left: 2px; }
+
+  /* projector + screen */
+  .stage {
+    margin: 72px auto 0;
+    max-width: 940px;
+    position: relative;
+  }
+  .projector {
+    position: absolute;
+    top: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 3;
+  }
+  .projector .body {
+    width: 74px;
+    height: 34px;
+    background: linear-gradient(180deg, #26262e, #18181e);
+    border-radius: 6px;
+    border: 1px solid rgba(242,236,218,0.14);
+    position: relative;
+  }
+  .projector .lens {
+    position: absolute;
+    right: -12px; top: 50%;
+    transform: translateY(-50%);
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 40% 40%, #ffe9b8, var(--amber) 60%, #6b4a16);
+    box-shadow: 0 0 18px 4px rgba(217,154,63,0.7);
+    animation: lenspulse 3s var(--ease) infinite;
+  }
+  @keyframes lenspulse { 0%,100% { box-shadow: 0 0 16px 3px rgba(217,154,63,0.6);} 50% { box-shadow: 0 0 26px 8px rgba(217,154,63,0.8);} }
+  .projector .foot {
+    width: 18px; height: 12px;
+    background: #18181e;
+    margin: 0 auto;
+    border-radius: 0 0 4px 4px;
+  }
+  .beam {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 120px;
+    height: 260px;
+    transform: translateX(-50%);
+    background: linear-gradient(to bottom, rgba(255,226,160,0.5), rgba(255,226,160,0) 85%);
+    clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%);
+    filter: blur(3px);
+    opacity: 0.6;
+    animation: beamflicker 5s var(--ease) infinite;
+  }
+  @keyframes beamflicker {
+    0%, 100% { opacity: 0.55; }
+    47% { opacity: 0.6; }
+    50% { opacity: 0.32; }
+    53% { opacity: 0.6; }
+  }
+
+  .screen-frame {
+    position: relative;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid rgba(242,236,218,0.16);
+    box-shadow:
+      0 40px 90px -30px rgba(0,0,0,0.8),
+      inset 0 0 120px rgba(0,0,0,0.6);
+    aspect-ratio: 16 / 9;
+    background: #0d0d11;
+  }
+  .screen-frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(120deg, rgba(217,154,63,0.10), transparent 40%, transparent 60%, rgba(217,154,63,0.08));
+    pointer-events: none;
+    animation: filmdip 7s var(--ease) infinite;
+  }
+  @keyframes filmdip {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+  .screen-content {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 24px;
+  }
+  .screen-content .slogo {
+    font-family: var(--serif);
+    font-size: clamp(1.6rem, 3.4vw, 2.6rem);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .screen-content .slogo span { color: var(--amber); font-style: italic; }
+  .screen-content .snow {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    color: var(--cream-dim);
+  }
+  .big-play {
+    width: 84px; height: 84px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: rgba(242,236,218,0.08);
+    border: 1.5px solid rgba(242,236,218,0.35);
+    cursor: pointer;
+    transition: all .3s var(--ease);
+    animation: playpulse 3s var(--ease) infinite;
+  }
+  .big-play:hover { background: var(--amber); border-color: var(--amber); transform: scale(1.06); }
+  .big-play:hover svg { color: #1a1206; }
+  .big-play svg { color: var(--cream); }
+  @keyframes playpulse {
+    0%,100% { box-shadow: 0 0 0 0 rgba(217,154,63,0.35); }
+    55% { box-shadow: 0 0 0 22px rgba(217,154,63,0); }
+  }
+  .screen-content .tickerline {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.18em;
+    color: rgba(242,236,218,0.5);
+  }
+  .screen-content .tickerline b { color: var(--amber); font-weight: 500; }
+  .screen-bar {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    padding: 12px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.14em;
+    color: rgba(242,236,218,0.55);
+    border-top: 1px solid rgba(242,236,218,0.12);
+    background: rgba(5,5,7,0.5);
+  }
+  .progress { display: flex; align-items: center; gap: 12px; flex: 1; max-width: 340px; margin: 0 20px; }
+  .progress .bar { flex: 1; height: 2px; background: rgba(242,236,218,0.18); position: relative; }
+  .progress .bar::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 68%; background: var(--amber); }
+  .progress .bar::before { content: ""; position: absolute; left: 68%; top: 50%; transform: translate(-50%,-50%); width: 9px; height: 9px; border-radius: 50%; background: var(--amber-soft); box-shadow: 0 0 10px rgba(217,154,63,0.8); }
+
+  .stage-caption {
+    margin-top: 22px;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: rgba(242,236,218,0.35);
+  }
+  .stage-caption b { color: var(--amber); font-weight: 500; }
+
+  /* ---------- feature ticker ---------- */
+  .ticker {
+    margin-top: 80px;
+    border-top: 1px solid var(--line-strong);
+    border-bottom: 1px solid var(--line-strong);
+    background: var(--bg-2);
+    overflow: hidden;
+    padding: 16px 0;
+  }
+  .ticker-track {
+    display: flex;
+    gap: 44px;
+    width: max-content;
+    animation: ticker 30s linear infinite;
+  }
+  .ticker span {
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--cream-dim);
+  }
+  .ticker span b { color: var(--amber); font-weight: 500; }
+  @keyframes ticker { to { transform: translateX(-50%); } }
+
+  /* ---------- sections ---------- */
+  .block { padding: 108px 0; position: relative; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 0 28px; }
+
+  .sec-head { display: grid; grid-template-columns: 200px 1fr; gap: 40px; align-items: start; }
+  .sec-label {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--amber);
+    line-height: 2;
+  }
+  .sec-label small { display: block; color: rgba(242,236,218,0.35); font-size: 0.62rem; letter-spacing: 0.2em; }
+  .sec-title { font-family: var(--serif); font-weight: 500; font-size: clamp(2rem, 4.2vw, 3.4rem); letter-spacing: -0.02em; line-height: 1.06; }
+  .sec-title em { font-style: italic; color: var(--amber); }
+  .sec-sub { margin-top: 16px; max-width: 56ch; color: var(--cream-dim); font-size: 1rem; font-weight: 300; }
+
+  /* ---------- synopsis / manifesto ---------- */
+  .scenes { margin-top: 64px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border: 1px solid var(--line); }
+  .scene {
+    padding: 38px 34px;
+    border-right: 1px solid var(--line);
+    position: relative;
+    transition: background .4s var(--ease);
+  }
+  .scene:last-child { border-right: none; }
+  .scene:hover { background: var(--panel); }
+  .scene .tag {
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.2em;
+    color: var(--amber);
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .scene .tag::before { content: "—"; }
+  .scene h3 { margin-top: 20px; font-family: var(--serif); font-weight: 600; font-size: 1.6rem; letter-spacing: -0.01em; }
+  .scene p { margin-top: 12px; font-size: 0.92rem; color: var(--cream-dim); font-weight: 300; }
+  .scene .lines {
+    margin-top: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    color: rgba(242,236,218,0.4);
+  }
+  .scene .lines span::before { content: "◇ "; color: var(--amber); }
+
+  /* ---------- specs (features) ---------- */
+  .spec-table { margin-top: 64px; border-top: 1px solid var(--line-strong); }
+  .spec-row {
+    display: grid;
+    grid-template-columns: 220px 1fr 1.3fr;
+    gap: 32px;
+    padding: 40px 10px;
+    border-bottom: 1px solid var(--line);
+    align-items: start;
+    position: relative;
+    transition: background .4s var(--ease);
+  }
+  .spec-row:hover { background: linear-gradient(90deg, rgba(217,154,63,0.05), transparent 60%); }
+  .spec-row .role {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--amber);
+    padding-top: 8px;
+  }
+  .spec-row .role small { display: block; color: rgba(242,236,218,0.3); margin-top: 4px; letter-spacing: 0.12em; }
+  .spec-row h3 { font-family: var(--serif); font-size: 1.9rem; font-weight: 600; letter-spacing: -0.01em; }
+  .spec-row .desc { margin-top: 8px; font-size: 0.9rem; color: var(--cream-dim); max-width: 36ch; font-weight: 300; }
+  .spec-row .list { display: flex; flex-wrap: wrap; gap: 10px; align-content: start; padding-top: 6px; }
+  .chip {
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    letter-spacing: 0.04em;
+    padding: 8px 15px;
+    border-radius: 3px;
+    border: 1px solid var(--line-strong);
+    background: var(--panel);
+    color: var(--cream-dim);
+    transition: all .25s var(--ease);
+    cursor: default;
+  }
+  .chip:hover { border-color: var(--amber); color: var(--amber-soft); transform: translateY(-2px); box-shadow: 0 8px 20px -8px rgba(217,154,63,0.4); }
+  .chip a { text-decoration: none; }
+  .chip.hot { border-color: rgba(217,154,63,0.5); color: var(--amber-soft); }
+
+  /* ---------- stills ---------- */
+  .still-block {
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    background:
+      radial-gradient(80% 60% at 80% 0%, rgba(217,154,63,0.07), transparent 60%),
+      var(--bg-2);
+  }
+  .perf {
+    height: 18px;
+    background-image: radial-gradient(circle, rgba(242,236,218,0.32) 3px, transparent 3.5px);
+    background-size: 15px 15px;
+    background-position: center;
+    background-repeat: repeat-x;
+    opacity: 0.9;
+  }
+  .filmstrip {
+    display: flex;
+    gap: 18px;
+    overflow-x: auto;
+    padding: 26px 8px 10px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+    scrollbar-color: var(--amber) transparent;
+  }
+  .filmstrip::-webkit-scrollbar { height: 5px; }
+  .filmstrip::-webkit-scrollbar-thumb { background: var(--amber); border-radius: 4px; }
+  .frame {
+    flex: 0 0 440px;
+    scroll-snap-align: center;
+    position: relative;
+  }
+  .still {
+    position: relative;
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid rgba(242,236,218,0.16);
+    box-shadow: 0 22px 44px -16px rgba(0,0,0,0.7);
+  }
+  .still img { width: 100%; display: block; }
+  .still::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(217,154,63,0.16), rgba(0,0,0,0.3));
+    mix-blend-mode: soft-light;
+    pointer-events: none;
+  }
+  .frame .fcap {
+    margin-top: 12px;
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: rgba(242,236,218,0.4);
+  }
+  .frame .fcap b { color: var(--amber); font-weight: 500; }
+  .scroll-hint {
+    text-align: center;
+    margin-top: 18px;
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.2em;
+    color: rgba(242,236,218,0.3);
+  }
+  .scroll-hint span { color: var(--amber); }
+
+  /* ---------- showtimes (quick start) ---------- */
+  .showtimes { margin-top: 64px; display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid var(--line-strong); border-radius: 4px; overflow: hidden; }
+  .showing {
+    padding: 46px 42px;
+    text-decoration: none;
+    position: relative;
+    transition: background .4s var(--ease);
+  }
+  .showing:first-child { border-right: 1px solid var(--line); }
+  .showing:hover { background: var(--panel); }
+  .showing .tag { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--amber); }
+  .showing:nth-child(2) .tag { color: var(--red-soft); }
+  .showing .time {
+    margin-top: 16px;
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    color: rgba(242,236,218,0.35);
+  }
+  .showing h3 { margin-top: 10px; font-family: var(--serif); font-size: 2rem; font-weight: 600; letter-spacing: -0.02em; }
+  .showing p { margin-top: 12px; color: var(--cream-dim); font-size: 0.94rem; max-width: 34ch; font-weight: 300; }
+  .showing .go {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 30px;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--amber);
+    border-bottom: 1px solid rgba(217,154,63,0.4);
+    padding-bottom: 5px;
+  }
+  .showing:nth-child(2) .go { color: var(--red-soft); border-color: rgba(224,106,84,0.4); }
+  .showing .go svg { transition: transform .3s var(--ease); }
+  .showing:hover .go svg { transform: translateX(6px); }
+
+  /* ---------- appendix (docs) ---------- */
+  .docs-grid { margin-top: 64px; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .docs-list { border-top: 1px solid var(--line-strong); }
+  .doc-row {
+    display: flex;
+    align-items: baseline;
+    gap: 20px;
+    padding: 24px 8px;
+    border-bottom: 1px solid var(--line);
+    text-decoration: none;
+    transition: background .3s var(--ease), padding-left .3s var(--ease);
+  }
+  .doc-row:hover { background: var(--panel); padding-left: 18px; }
+  .doc-row .n { font-family: var(--mono); font-size: 0.72rem; color: var(--amber); flex-shrink: 0; }
+  .doc-row .t { font-size: 1rem; font-weight: 500; }
+  .doc-row .u { margin-left: auto; font-family: var(--mono); font-size: 0.7rem; color: rgba(242,236,218,0.35); white-space: nowrap; }
+  .doc-row .u::before { content: "→ "; color: var(--amber); }
+
+  .ext-card {
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    padding: 42px 38px;
+    position: relative;
+    overflow: hidden;
+    background:
+      linear-gradient(160deg, rgba(217,154,63,0.1), transparent 55%),
+      var(--panel);
+  }
+  .ext-card::after {
+    content: "";
+    position: absolute;
+    right: -40px; top: -40px;
+    width: 200px; height: 200px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(217,154,63,0.18), transparent 65%);
+    pointer-events: none;
+  }
+  .ext-card .tag { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--amber); }
+  .ext-card h3 { position: relative; margin-top: 18px; font-family: var(--serif); font-size: 1.9rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; }
+  .ext-card h3 em { font-style: italic; color: var(--red-soft); }
+  .ext-card p { position: relative; margin-top: 16px; color: var(--cream-dim); font-size: 0.94rem; font-weight: 300; }
+  .ext-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 30px;
+    color: var(--cream);
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.92rem;
+  }
+  .ext-link span {
+    display: inline-flex;
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: 1px solid rgba(242,236,218,0.35);
+    align-items: center;
+    justify-content: center;
+    transition: all .3s var(--ease);
+  }
+  .ext-link:hover span { background: var(--amber); border-color: var(--amber); color: #1a1206; transform: rotate(45deg); }
+
+  /* ---------- credits (contribute) ---------- */
+  .reel {
+    margin-top: 64px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: var(--bg-2);
+    overflow: hidden;
+  }
+  .reel-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 15px 22px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+  }
+  .reel-head i { width: 11px; height: 11px; border-radius: 50%; display: block; }
+  .reel-head i:nth-child(1) { background: #c0392b; }
+  .reel-head i:nth-child(2) { background: #b8860b; }
+  .reel-head i:nth-child(3) { background: #5a8a5a; }
+  .reel-title { margin-left: 12px; font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.14em; color: rgba(242,236,218,0.45); text-transform: uppercase; }
+  .reel-body { padding: 26px 30px 30px; font-family: var(--mono); font-size: 0.92rem; }
+  .r-line {
+    display: flex;
+    gap: 18px;
+    padding: 10px 0;
+    border-bottom: 1px dashed rgba(242,236,218,0.1);
+    color: rgba(242,236,218,0.75);
+  }
+  .r-line:last-child { border-bottom: none; }
+  .r-line .n { color: var(--amber); flex-shrink: 0; }
+  .r-line code { color: var(--cream); }
+  .r-line .cmt { color: rgba(242,236,218,0.4); }
+
+  .credits-grid { margin-top: 36px; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .credit-card {
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 36px 34px;
+    background: var(--panel);
+    transition: transform .3s var(--ease), border-color .3s;
+  }
+  .credit-card:hover { transform: translateY(-4px); border-color: var(--amber); }
+  .credit-card .tag { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.22em; text-transform: uppercase; }
+  .credit-card .tag.green { color: var(--amber); }
+  .credit-card .tag.orange { color: var(--red-soft); }
+  .credit-card h3 { margin-top: 16px; font-family: var(--serif); font-size: 1.6rem; font-weight: 600; }
+  .credit-card p { margin-top: 12px; color: var(--cream-dim); font-size: 0.92rem; font-weight: 300; }
+  .credit-card a { color: var(--amber-soft); font-weight: 500; }
+  .credit-card a:hover { text-decoration: underline; }
+
+  /* ---------- small print ---------- */
+  .small-print { padding: 84px 0 56px; }
+  .sp-grid { display: grid; grid-template-columns: 200px 1fr; gap: 48px; }
+  .sp-label { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(242,236,218,0.35); padding-top: 4px; }
+  .sp-text p { color: rgba(242,236,218,0.5); font-size: 0.86rem; margin-bottom: 10px; max-width: 72ch; font-weight: 300; }
+  .sp-text a { color: var(--amber-soft); }
+  .sp-quote {
+    margin-top: 22px;
+    border-left: 2px solid var(--amber);
+    padding: 18px 24px;
+    background: var(--panel);
+    border-radius: 0 4px 4px 0;
+    font-size: 0.8rem;
+    color: rgba(242,236,218,0.55);
+  }
+
+  /* ---------- end card ---------- */
+  footer {
+    border-top: 1px solid var(--line-strong);
+    background:
+      radial-gradient(70% 60% at 50% 120%, rgba(217,154,63,0.12), transparent 60%),
+      var(--bg-2);
+    padding: 90px 0 70px;
+    text-align: center;
+    position: relative;
+  }
+  .the-end {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: clamp(2.6rem, 6vw, 4.6rem);
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    color: var(--cream);
+  }
+  .the-end::before, .the-end::after { content: "★"; font-size: 0.6em; vertical-align: middle; color: var(--amber); margin: 0 20px; font-style: normal; }
+  .end-sub { margin-top: 18px; font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.26em; text-transform: uppercase; color: rgba(242,236,218,0.4); }
+  .end-sub b { color: var(--amber); font-weight: 500; }
+  .end-links {
+    margin: 44px auto 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px;
+    max-width: 900px;
+  }
+  .end-links a {
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: var(--cream-dim);
+    border: 1px solid var(--line-strong);
+    padding: 10px 20px;
+    border-radius: 3px;
+    transition: all .25s var(--ease);
+  }
+  .end-links a:hover { color: var(--amber-soft); border-color: var(--amber); transform: translateY(-2px); }
+  .foot-col-links { margin-top: 44px; display: flex; justify-content: center; gap: 28px; flex-wrap: wrap; }
+  .foot-col-links a { color: rgba(242,236,218,0.6); text-decoration: none; font-size: 0.86rem; }
+  .foot-col-links a:hover { color: var(--amber-soft); }
+  .foot-copy {
+    margin-top: 44px;
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.16em;
+    color: rgba(242,236,218,0.3);
+    text-transform: uppercase;
+  }
+  .foot-copy a { color: rgba(242,236,218,0.5); }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 960px) {
+    .hero { padding-top: 72px; }
+    .scenes { grid-template-columns: 1fr; }
+    .scene { border-right: none; border-bottom: 1px solid var(--line); }
+    .scene:last-child { border-bottom: none; }
+    .spec-row { grid-template-columns: 1fr; gap: 14px; }
+    .spec-row .list { grid-column: 1; }
+    .showtimes { grid-template-columns: 1fr; }
+    .showing:first-child { border-right: none; border-bottom: 1px solid var(--line); }
+    .docs-grid { grid-template-columns: 1fr; }
+    .credits-grid { grid-template-columns: 1fr; }
+    .sp-grid { grid-template-columns: 1fr; gap: 24px; }
+    .sec-head { grid-template-columns: 1fr; gap: 14px; }
+    .nav-links { display: none; }
+  }
+  @media (max-width: 640px) {
+    .wrap { padding: 0 20px; }
+    .block { padding: 80px 0; }
+    .hero { padding: 56px 20px 36px; }
+    .hero-actions .btn { width: 100%; justify-content: center; }
+    .frame { flex: 0 0 86vw; }
+    .screen-bar .time, .screen-bar .mute { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="grain" aria-hidden="true"></div>
+<div class="vignette" aria-hidden="true"></div>
+<div class="lb top"><span class="star">★</span><span>35MM · 胶片放映中</span><span class="star">★</span><span class="side">INVIDIOUS PICTURES · 目录号 04</span></div>
+<div class="lb bottom"><span>AGPL-3.0 · 自由开源</span><span class="star">★</span><span class="side">此片不采集任何观众数据</span></div>
+
+<!-- ============ NAV ============ -->
+<nav>
+  <div class="nav-inner">
+    <a class="brand" href="#top">
+      <span class="slate" aria-hidden="true"><span class="top"></span><span class="bot"></span></span>
+      <span class="word">Invidious<sup>PICTURES</sup></span>
+    </a>
+    <div class="nav-links">
+      <a href="#synopsis"><b>01</b>剧情</a>
+      <a href="#specs"><b>02</b>规格</a>
+      <a href="#stills"><b>03</b>剧照</a>
+      <a href="#showtimes"><b>04</b>放映</a>
+      <a href="#credits"><b>05</b>演职员</a>
+    </div>
+    <a class="nav-cta" href="https://instances.invidious.io/" target="_blank" rel="noopener">立即取票</a>
+  </div>
+</nav>
+
+<!-- ============ HERO ============ -->
+<header id="top" class="hero">
+  <span class="kicker">现在正在上映</span>
+  <h1>看视频，不必<em>被观看</em>。</h1>
+  <p class="lede">
+    一部献给每一位想要安静看视频的人的作品。没有广告，没有追踪，没有算法在黑暗里记录你的每一次点击 ——
+    Invidious，开源的 YouTube 替代前端，只把镜头对准内容本身。
+  </p>
+
+  <div class="credits-line">
+    <span>主演 <b>你的好奇心</b></span>
+    <span>类型 <b>轻量 · 自由</b></span>
+    <span>时长 <b>无限循环</b></span>
+    <span>语言 <b>多语言字幕</b></span>
+  </div>
+
+  <div class="hero-actions">
+    <a class="btn btn-primary" href="https://instances.invidious.io/" target="_blank" rel="noopener">
+      <span class="play"><svg width="11" height="13" viewBox="0 0 11 13" fill="currentColor"><path d="M0 0l11 6.5L0 13z"/></svg></span>
+      现在开始放映
+    </a>
+    <a class="btn btn-ghost" href="https://docs.invidious.io/installation/" target="_blank" rel="noopener">
+      自建放映厅 · 自行托管
+    </a>
+  </div>
+
+  <div class="stage reveal">
+    <div class="beam" aria-hidden="true"></div>
+    <div class="projector" aria-hidden="true">
+      <div class="body"><div class="lens"></div></div>
+      <div class="foot"></div>
+    </div>
+    <div class="screen-frame">
+      <div class="screen-content">
+        <div class="slogo">INVIDIOUS <span>·</span> 你的片源</div>
+        <div class="snow">NO ADS · NO TRACKING · YOUR CHOICE</div>
+        <button class="big-play" aria-label="播放">
+          <svg width="30" height="34" viewBox="0 0 11 13" fill="currentColor"><path d="M0 0l11 6.5L0 13z"/></svg>
+        </button>
+        <div class="tickerline">NOW PLAYING — <b>安静地观看，第 ∞ 次</b></div>
+      </div>
+      <div class="screen-bar">
+        <span class="time">00:00:00</span>
+        <div class="progress"><div class="bar"></div></div>
+        <span class="mute">AUDIO · STEREO</span>
+      </div>
+    </div>
+    <p class="stage-caption"><b>○</b> 正在放映 · 本片由社区共同制作</p>
+  </div>
+</header>
+
+<!-- ============ FEATURE TICKER ============ -->
+<div class="ticker" aria-hidden="true">
+  <div class="ticker-track">
+    <span>无广告 <b>·</b> 无追踪 <b>·</b> 无需 JavaScript <b>·</b> 开源自由 <b>·</b> 纯音频模式 <b>·</b> 独立订阅系统 <b>·</b> 多语言字幕 <b>·</b> 轻量级</span>
+    <span>无广告 <b>·</b> 无追踪 <b>·</b> 无需 JavaScript <b>·</b> 开源自由 <b>·</b> 纯音频模式 <b>·</b> 独立订阅系统 <b>·</b> 多语言字幕 <b>·</b> 轻量级</span>
+  </div>
+</div>
+
+<!-- ============ 01 SYNOPSIS ============ -->
+<section id="synopsis" class="block">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-label">第一幕<small>ACT I · SYNOPSIS</small></div>
+      <div>
+        <h2 class="sec-title">为什么我们<em>拒绝</em>被观看</h2>
+        <p class="sec-sub">主流平台靠你的注意力吃饭，在后台为你建档、画像、推销。而这部电影的主题只有一个：把观看的权利，还给观众。</p>
+      </div>
+    </div>
+
+    <div class="scenes">
+      <div class="scene reveal">
+        <div class="tag">场景 A</div>
+        <h3>轻量与自由</h3>
+        <p>无需现代浏览器的重包袱，无需 JavaScript 也能正常观看。页面保持轻盈，选择权永远在你手上。</p>
+        <div class="lines">
+          <span>无追踪 · 无广告</span>
+          <span>明亮 / 暗黑主题</span>
+          <span>纯音频 + 后台播放</span>
+        </div>
+      </div>
+      <div class="scene reveal">
+        <div class="tag">场景 B</div>
+        <h3>独立于 Google</h3>
+        <p>不使用 YouTube 官方 API。订阅、通知、观看历史全部由你自己的实例管理，与任何商业账户彻底解耦。</p>
+        <div class="lines">
+          <span>独立订阅系统</span>
+          <span>频道通知</span>
+          <span>数据导入 / 导出自由</span>
+        </div>
+      </div>
+      <div class="scene reveal">
+        <div class="tag">场景 C</div>
+        <h3>为开发者而生</h3>
+        <p>完整的公开 API、嵌入式视频支持、无 CLA —— 你想怎么剪辑这部电影，就怎么剪辑。</p>
+        <div class="lines">
+          <span>开发者 API</span>
+          <span>嵌入式视频</span>
+          <span>AGPL-3.0 自由软件</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 02 SPECS ============ -->
+<section id="specs" class="block" style="padding-top:0;">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-label">第二幕<small>ACT II · TECH SPEC</small></div>
+      <div>
+        <h2 class="sec-title">技术规格<em>，只写重点</em></h2>
+        <p class="sec-sub">没有堆砌，没有冗余。每一条参数都在回答一个问题：如何让你看得更安静、更自由。</p>
+      </div>
+    </div>
+
+    <div class="spec-table">
+      <div class="spec-row reveal">
+        <div class="role">主演阵容<small>CAST</small></div>
+        <div><h3>用户功能</h3><div class="desc">面向日常观众的核心体验。</div></div>
+        <div class="list">
+          <span class="chip">轻量级</span>
+          <span class="chip">无广告</span>
+          <span class="chip">无追踪</span>
+          <span class="chip hot">无需 JavaScript</span>
+          <span class="chip">明亮 / 暗黑主题</span>
+          <span class="chip">可自定义主页</span>
+          <span class="chip">独立订阅系统</span>
+          <span class="chip">频道通知</span>
+          <span class="chip">纯音频模式</span>
+          <span class="chip">移动端后台播放</span>
+          <span class="chip">Reddit 评论</span>
+          <span class="chip"><a href="https://github.com/iv-org/invidious/tree/master/locales" target="_blank" rel="noopener">多种语言 ↗</a></span>
+        </div>
+      </div>
+
+      <div class="spec-row reveal">
+        <div class="role">数据搬运<small>DATA TRANSFER</small></div>
+        <div><h3>导入 / 导出</h3><div class="desc">你的数据属于你，来去自由。</div></div>
+        <div class="list">
+          <span class="chip">从 YouTube / NewPipe / FreeTube 导入订阅</span>
+          <span class="chip">从 YouTube / NewPipe 导入观看历史</span>
+          <span class="chip">导出订阅到 NewPipe / FreeTube</span>
+          <span class="chip">导入 / 导出 Invidious 用户数据</span>
+        </div>
+      </div>
+
+      <div class="spec-row reveal">
+        <div class="role">幕后团队<small>CREW</small></div>
+        <div><h3>技术特性</h3><div class="desc">站在开发者视角的设计决策。</div></div>
+        <div class="list">
+          <span class="chip">嵌入式视频支持</span>
+          <span class="chip"><a href="https://docs.invidious.io/api/" target="_blank" rel="noopener">开发者 API ↗</a></span>
+          <span class="chip hot">不使用 YouTube 官方 API</span>
+          <span class="chip">无贡献者许可协议（CLA）</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 03 STILLS ============ -->
+<section id="stills" class="block still-block" style="padding-bottom:0;">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-label">第三幕<small>ACT III · PRODUCTION STILLS</small></div>
+      <div>
+        <h2 class="sec-title">从胶片上，<em>取几帧剧照</em></h2>
+        <p class="sec-sub">播放器、偏好设置、订阅管理 —— 每一帧都干净到只剩内容本身。拖动胶片，慢慢检视。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="perf" aria-hidden="true"></div>
+<div class="wrap">
+  <div class="filmstrip">
+    <div class="frame reveal">
+      <div class="still"><img src="https://raw.githubusercontent.com/iv-org/invidious/master/screenshots/01_player.png" alt="播放器界面"></div>
+      <div class="fcap"><b>FRAME 01</b><span>播放器</span></div>
+    </div>
+    <div class="frame reveal">
+      <div class="still"><img src="https://raw.githubusercontent.com/iv-org/invidious/master/screenshots/02_preferences.png" alt="偏好设置"></div>
+      <div class="fcap"><b>FRAME 02</b><span>偏好设置</span></div>
+    </div>
+    <div class="frame reveal">
+      <div class="still"><img src="https://raw.githubusercontent.com/iv-org/invidious/master/screenshots/03_subscriptions.png" alt="订阅管理"></div>
+      <div class="fcap"><b>FRAME 03</b><span>订阅</span></div>
+    </div>
+    <div class="frame reveal">
+      <div class="still"><img src="https://raw.githubusercontent.com/iv-org/invidious/master/screenshots/04_description.png" alt="视频描述"></div>
+      <div class="fcap"><b>FRAME 04</b><span>描述</span></div>
+    </div>
+    <div class="frame reveal">
+      <div class="still"><img src="https://raw.githubusercontent.com/iv-org/invidious/master/screenshots/05_preferences.png" alt="偏好设置详情"></div>
+      <div class="fcap"><b>FRAME 05</b><span>偏好设置</span></div>
+    </div>
+    <div class="frame reveal">
+      <div class="still"><img src="https://raw.githubusercontent.com/iv-org/invidious/master/screenshots/06_subscriptions.png" alt="订阅详情"></div>
+      <div class="fcap"><b>FRAME 06</b><span>订阅</span></div>
+    </div>
+  </div>
+  <p class="scroll-hint">◂ 拖动胶片检视剧照 ▸</p>
+</div>
+<div class="perf" aria-hidden="true" style="margin-top:6px;"></div>
+<div style="height:1px;"></div>
+
+<!-- ============ 04 SHOWTIMES ============ -->
+<section id="showtimes" class="block">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-label">第四幕<small>ACT IV · SHOWTIMES</small></div>
+      <div>
+        <h2 class="sec-title">两场放映，<em>任你选择</em></h2>
+        <p class="sec-sub">要么走进最近的公共放映厅，要么在自家屋顶搭一个专属影厅。两条路，开场都很快。</p>
+      </div>
+    </div>
+
+    <div class="showtimes">
+      <a class="showing reveal" href="https://instances.invidious.io/" target="_blank" rel="noopener">
+        <div class="tag">放映厅 · 01</div>
+        <div class="time">近期 · 每 24 小时</div>
+        <h3>公共实例</h3>
+        <p>从维护良好的实例列表里挑一个离你近的，无需注册，立刻开始观看。</p>
+        <span class="go">选座 · 前往实例列表 <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h9M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      </a>
+      <a class="showing reveal" href="https://docs.invidious.io/installation/" target="_blank" rel="noopener">
+        <div class="tag">放映厅 · 02</div>
+        <div class="time">包场 · 你的服务器</div>
+        <h3>自建实例</h3>
+        <p>跟着安装文档走，几分钟内就能在自己的服务器上拥有一个完全独立的放映厅。</p>
+        <span class="go">包场 · 查看安装文档 <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h9M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 05 APPENDIX ============ -->
+<section id="docs" class="block" style="padding-top:0;">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-label">第五幕<small>ACT V · APPENDIX</small></div>
+      <div>
+        <h2 class="sec-title">文档与<em>幕后花絮</em></h2>
+        <p class="sec-sub">从官方文档到浏览器扩展，把这部电影接进你每天的工作流。</p>
+      </div>
+    </div>
+
+    <div class="docs-grid">
+      <div class="docs-list">
+        <a class="doc-row reveal" href="https://docs.invidious.io/" target="_blank" rel="noopener">
+          <span class="n">卷宗 /doc</span><span class="t">完整在线文档</span><span class="u">docs.invidious.io</span>
+        </a>
+        <a class="doc-row reveal" href="https://github.com/iv-org/documentation" target="_blank" rel="noopener">
+          <span class="n">底片 /src</span><span class="t">文档源代码</span><span class="u">github.com/iv-org/documentation</span>
+        </a>
+        <a class="doc-row reveal" href="https://docs.invidious.io/applications/" target="_blank" rel="noopener">
+          <span class="n">衍生 /app</span><span class="t">使用 Invidious 的项目与扩展</span><span class="u">applications</span>
+        </a>
+        <a class="doc-row reveal" href="https://docs.invidious.io/api/" target="_blank" rel="noopener">
+          <span class="n">接口 /api</span><span class="t">开发者 API 参考</span><span class="u">docs.invidious.io/api</span>
+        </a>
+      </div>
+
+      <div class="ext-card reveal">
+        <div class="tag">幕后花絮 · 强烈推荐</div>
+        <h3>让 YouTube 链接<br><em>自动改道</em>的扩展</h3>
+        <p>安装 Privacy Redirect 后，任何 YouTube 链接都会被自动重定向到你选择的实例，其他网站嵌入的视频也会一并替换。从此，你永远不需要再主动走进 Google 的影厅。</p>
+        <a class="ext-link" href="https://github.com/SimonBrazell/privacy-redirect#get" target="_blank" rel="noopener">
+          <span>↗</span> 获取 Privacy Redirect
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 06 CREDITS ============ -->
+<section id="credits" class="block" style="padding-top:0;">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="sec-label">第六幕<small>ACT VI · CREDITS ROLL</small></div>
+      <div>
+        <h2 class="sec-title">加入<em>演职员表</em></h2>
+        <p class="sec-sub">写代码、翻译、测试、分享 —— 每一种参与方式，都在让自由观看的镜头更清晰。</p>
+      </div>
+    </div>
+
+    <div class="reel reveal">
+      <div class="reel-head">
+        <i></i><i></i><i></i>
+        <span class="reel-title">contributor — 场记板</span>
+      </div>
+      <div class="reel-body">
+        <div class="r-line"><span class="n">$</span> <span>git clone https://github.com/iv-org/invidious <code class="cmt"># fork 并克隆</code></span></div>
+        <div class="r-line"><span class="n">$</span> <span>git checkout -b my-new-feature <code class="cmt"># 创建功能分支</code></span></div>
+        <div class="r-line"><span class="n">$</span> <span>git add . <code class="cmt"># 暂存文件</code></span></div>
+        <div class="r-line"><span class="n">$</span> <span>git commit -m "Add some feature" <code class="cmt"># 提交更改</code></span></div>
+        <div class="r-line"><span class="n">$</span> <span>git push origin my-new-feature <code class="cmt"># 推送分支</code></span></div>
+        <div class="r-line"><span class="n">$</span> <span>gh pr create <code class="cmt"># 发起拉取请求 →</code> <code>github.com/iv-org/invidious/compare</code></span></div>
+      </div>
+    </div>
+
+    <div class="credits-grid">
+      <div class="credit-card reveal">
+        <div class="tag green">字幕组 · 翻译</div>
+        <h3>让电影说你的语言</h3>
+        <p>我们使用 <a href="https://weblate.org" target="_blank" rel="noopener">Weblate</a> 管理翻译。在
+          <a href="https://hosted.weblate.org/engage/invidious/" target="_blank" rel="noopener">hosted.weblate.org</a>
+          上，你可以直接建议新翻译或更正。无需注册即可参与，也支持 GitHub、GitLab 等 SSO 登录。</p>
+      </div>
+      <div class="credit-card reveal">
+        <div class="tag orange">衍生作品 · 生态</div>
+        <h3>站在它的肩膀上</h3>
+        <p>已有大量项目与扩展基于 Invidious 构建。完整收录在文档：
+          <a href="https://docs.invidious.io/applications/" target="_blank" rel="noopener">docs.invidious.io/applications</a>。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SMALL PRINT ============ -->
+<section class="small-print">
+  <div class="wrap sp-grid">
+    <div class="sp-label reveal">片尾细则</div>
+    <div class="sp-text reveal">
+      <p>我们对本工具的使用或第三方提供的外部实例不承担任何责任。我们强烈建议你遵守所在国家 / 地区的有效官方法规。</p>
+      <p>此外，我们拒绝对 Invidious 的任何不当使用承担责任，例如非法下载。本工具以自由开源软件的精神提供给你。</p>
+      <p>你可以在<a href="https://github.com/iv-org/invidious/blob/master/LICENSE" target="_blank" rel="noopener">此处</a>查看本软件提供给你的许可证。</p>
+      <div class="sp-quote">
+        <strong>16. 责任限制。</strong> 除非适用法律要求或书面同意，否则在任何情况下，任何版权持有人或按上述许可修改和 / 或传播本程序的任何其他方，均不对你承担损害赔偿责任，包括因使用或无法使用本程序而产生的任何一般性、特殊性、偶然性或后果性损害（包括但不限于数据丢失、数据不准确、你或第三方遭受的损失，或本程序无法与任何其他程序配合运行），即使该持有人或其他方已被告知此类损害的可能性。
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ END CARD ============ -->
+<footer>
+  <div class="the-end reveal">The End</div>
+  <p class="end-sub">下次放映，<b>由你决定</b> · 一个开源的 YouTube 替代前端</p>
+
+  <div class="end-links">
+    <a href="https://invidious.io/" target="_blank" rel="noopener">官网</a>
+    <a href="https://instances.invidious.io/" target="_blank" rel="noopener">实例列表</a>
+    <a href="https://github.com/iv-org/invidious" target="_blank" rel="noopener">GitHub 仓库</a>
+    <a href="https://invidious.io/donate/" target="_blank" rel="noopener">捐赠</a>
+  </div>
+
+  <div class="foot-col-links">
+    <a href="https://matrix.to/#/#invidious:matrix.org" target="_blank" rel="noopener">Matrix</a>
+    <a href="https://web.libera.chat/?channel=#invidious" target="_blank" rel="noopener">Libera.chat</a>
+    <a rel="me" href="https://social.tchncs.de/@invidious" target="_blank" rel="noopener">Fediverse</a>
+    <a href="https://invidious.io/contact/" target="_blank" rel="noopener">电子邮件</a>
+  </div>
+
+  <p class="foot-copy">以 <a href="https://www.gnu.org/licenses/agpl-3.0.en.html" target="_blank" rel="noopener">AGPL-3.0</a> 许可证发布 · © 2026 · INV-ORG</p>
+</footer>
+
+<script>
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((e) => {
+      if (e.isIntersecting) {
+        e.target.classList.add("visible");
+        io.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.12 });
+
+  document.querySelectorAll(".reveal").forEach((el, i) => {
+    el.style.transitionDelay = (i % 4) * 70 + "ms";
+    io.observe(el);
+  });
+
+  document.querySelector(".big-play").addEventListener("click", function () {
+    this.classList.toggle("big-play-on");
+    const now = document.querySelector(".screen-content .tickerline");
+    if (now) {
+      now.innerHTML = now.innerHTML.includes("播放中")
+        ? 'NOW PAUSED — <b>暂停，稍后继续</b>'
+        : 'NOW PLAYING — <b>播放中 · 无广告</b>';
+    }
+  });
+
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    document.querySelectorAll(".reveal").forEach((el) => el.classList.add("visible"));
+  }
+</script>
+
+</body>
+</html>
