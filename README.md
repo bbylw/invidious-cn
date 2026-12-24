@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="https://raw.githubusercontent.com/iv-org/invidious/master/assets/invidious-colored-vector.svg" width="192" height="192" alt="Invidious logo">
+  <img src="assets/invidious-colored-vector.svg" width="192" height="192" alt="Invidious 标志">
   <h1>Invidious</h1>
 
   <a href="https://www.gnu.org/licenses/agpl-3.0.en.html">
@@ -21,23 +21,19 @@
     <img alt="翻译状态" src="https://hosted.weblate.org/widgets/invidious/-/translations/svg-badge.svg">
   </a>
 
-  <a href="https://github.com/humanetech-community/awesome-humane-tech">
-    <img alt="Awesome Humane Tech" src="https://raw.githubusercontent.com/humanetech-community/awesome-humane-tech/main/humane-tech-badge.svg?sanitize=true">
-  </a>
-
   <h3>一个开源的 YouTube 替代前端</h3>
 
-  <a href="https://invidious.io/">官网</a>
-  &nbsp;•&nbsp;
-  <a href="https://instances.invidious.io/">实例列表</a>
-  &nbsp;•&nbsp;
-  <a href="https://docs.invidious.io/faq/">常见问题</a>
-  &nbsp;•&nbsp;
-  <a href="https://docs.invidious.io/">文档</a>
-  &nbsp;•&nbsp;
-  <a href="#贡献">贡献</a>
-  &nbsp;•&nbsp;
-  <a href="https://invidious.io/donate/">捐赠</a>
+<a href="https://invidious.io/">官网</a>
+&nbsp;•&nbsp;
+<a href="https://instances.invidious.io/">实例列表</a>
+&nbsp;•&nbsp;
+<a href="https://docs.invidious.io/faq/">常见问题</a>
+&nbsp;•&nbsp;
+<a href="https://docs.invidious.io/">文档</a>
+&nbsp;•&nbsp;
+<a href="#贡献">贡献</a>
+&nbsp;•&nbsp;
+<a href="https://invidious.io/donate/">捐赠</a>
 
   <h5>与我们交流：</h5>
   <a href="https://matrix.to/#/#invidious:matrix.org">
@@ -56,18 +52,17 @@
   </a>
 </div>
 
-
 ## 截图
 
-| 播放器                              | 偏好设置                         | 订阅                         |
-|-------------------------------------|-------------------------------------|---------------------------------------|
-| ![](https://raw.githubusercontent.com/iv-org/invidious/master/screenshots/01_player.png)      | ![](https://raw.githubusercontent.com/iv-org/invidious/master/screenshots/02_preferences.png) | ![](https://raw.githubusercontent.com/iv-org/invidious/master/screenshots/03_subscriptions.png) |
-| ![](https://raw.githubusercontent.com/iv-org/invidious/master/screenshots/04_description.png) | ![](https://raw.githubusercontent.com/iv-org/invidious/master/screenshots/05_preferences.png) | ![](https://raw.githubusercontent.com/iv-org/invidious/master/screenshots/06_subscriptions.png) |
-
+| 播放器                              | 偏好设置                            | 订阅                                  |
+| ----------------------------------- | ----------------------------------- | ------------------------------------- |
+| ![](screenshots/01_player.png)      | ![](screenshots/02_preferences.png) | ![](screenshots/03_subscriptions.png) |
+| ![](screenshots/04_description.png) | ![](screenshots/05_preferences.png) | ![](screenshots/06_subscriptions.png) |
 
 ## 功能特性
 
 **用户功能**
+
 - 轻量级
 - 无广告
 - 无追踪
@@ -77,21 +72,22 @@
 - 独立于 Google 的订阅系统
 - 所有已订阅频道的通知
 - 纯音频模式（移动端支持后台播放）
-- 支持 Reddit 评论
+- 支持 YouTube 评论
 - [支持多种语言](https://github.com/iv-org/invidious/tree/master/locales)，感谢[我们的翻译者](#贡献)
 
 **数据导入/导出**
+
 - 从 YouTube、NewPipe 和 FreeTube 导入订阅
 - 从 YouTube 和 NewPipe 导入观看历史
 - 导出订阅到 NewPipe 和 FreeTube
 - 导入/导出 Invidious 用户数据
 
 **技术特性**
+
 - 嵌入式视频支持
 - [开发者 API](https://docs.invidious.io/api/)
 - 不使用 YouTube 官方 API
 - 无贡献者许可协议 (CLA)
-
 
 ## 快速开始
 
@@ -103,7 +99,6 @@
 
 - [按照安装说明进行操作](https://docs.invidious.io/installation/)
 
-
 ## 文档
 
 完整文档可在线访问：https://docs.invidious.io/
@@ -111,7 +106,7 @@
 文档源代码位于此仓库：
 https://github.com/iv-org/documentation
 
-### 浏览器扩展
+### 扩展
 
 我们强烈推荐使用 [Privacy Redirect](https://github.com/SimonBrazell/privacy-redirect#get)，
 这是一个浏览器扩展，可自动将 YouTube 链接重定向到任何 Invidious 实例，并将其他网站上嵌入的 YouTube 视频替换为 Invidious。
@@ -119,7 +114,6 @@ https://github.com/iv-org/documentation
 文档中包含了我们推荐与 Invidious 配合使用的浏览器扩展列表。
 
 更多信息请参阅：https://docs.invidious.io/applications/
-
 
 ## 贡献
 
@@ -141,7 +135,6 @@ https://github.com/iv-org/documentation
 创建账户不是必须的，但如果你想定期贡献，我们建议你注册一个。
 Weblate 还允许你使用主流 SSO 提供商登录，如 GitHub、GitLab、BitBucket、Google 等。
 
-
 ## 使用 Invidious 的项目
 
 使用或基于 Invidious 的项目和扩展列表可以在文档中找到：https://docs.invidious.io/applications/
@@ -155,9 +148,9 @@ Weblate 还允许你使用主流 SSO 提供商登录，如 GitHub、GitLab、Bit
 
 你可以在[此处](https://github.com/iv-org/invidious/blob/master/LICENSE)查看本软件提供给你的许可证。
 
->   16. 责任限制。
+> 16. 责任限制。
 >
 > 除非适用法律要求或书面同意，否则在任何情况下，任何版权持有人或按上述许可修改和/或传播本程序的任何其他方，
-均不对你承担损害赔偿责任，包括因使用或无法使用本程序而产生的任何一般性、特殊性、偶然性或后果性损害
-（包括但不限于数据丢失、数据不准确、你或第三方遭受的损失，或本程序无法与任何其他程序配合运行），
-即使该持有人或其他方已被告知此类损害的可能性。
+> 均不对你承担损害赔偿责任，包括因使用或无法使用本程序而产生的任何一般性、特殊性、偶然性或后果性损害
+> （包括但不限于数据丢失、数据不准确、你或第三方遭受的损失，或本程序无法与任何其他程序配合运行），
+> 即使该持有人或其他方已被告知此类损害的可能性。
