@@ -170,4 +170,17 @@ if (chapterLinks.length > 0 && !reduceMotion) {
   );
 
   sections.forEach((section) => spy.observe(section));
+
+  // Clear the chapter highlight while the opening titles are on screen.
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (window.scrollY > 240) return;
+      chapterLinks.forEach((link) => {
+        link.classList.remove('active');
+        link.removeAttribute('aria-current');
+      });
+    },
+    { passive: true },
+  );
 }
